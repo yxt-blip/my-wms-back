@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/my-wms/schemas.json",
+  "title": "my-wms API Schemas",
+  "type": "object",
+  "definitions": {
+    "ApiResponse": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "integer" },
+        "message": { "type": "string" },
+        "data": {},
+        "page": { "$ref": "#/definitions/PageInfo" }
+      },
+      "required": ["code", "message"]
+    },
+    "PageInfo": {
+      "type": "object",
+      "properties": {
+        "page": { "type": "integer", "minimum": 0 },
+        "size": { "type": "integer", "minimum": 1 },
+        "totalElements": { "type": "integer", "minimum": 0 },
+        "totalPages": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "InventoryItem": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "sku": { "type": "string" },
+        "category": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "locationId": { "type": ["integer", "null"] },
+        "batchNo": { "type": ["string", "null"] },
+        "createdAt": { "type": ["string", "null"], "format": "date-time" },
+        "status": { "type": ["string", "null"], "enum": ["低库存", "正常", null] }
+      },
+      "required": ["name", "sku", "quantity"]
+    },
+    "InboundOrder": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "orderNo": { "type": "string" },
+        "supplier": { "type": ["string", "null"] },
+        "type": { "type": ["string", "null"] },
+        "quantity": { "type": ["integer", "null"] },
+        "eta": { "type": ["string", "null"], "format": "date-time" },
+        "operator": { "type": ["string", "null"] },
+        "status": { "type": ["string", "null"] },
+        "createdAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": ["orderNo"]
+    },
+    "OutboundOrder": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "orderNo": { "type": "string" },
+        "customer": { "type": ["string", "null"] },
+        "type": { "type": ["string", "null"] },
+        "quantity": { "type": ["integer", "null"] },
+        "destination": { "type": ["string", "null"] },
+        "operator": { "type": ["string", "null"] },
+        "status": { "type": ["string", "null"] },
+        "createdAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": ["orderNo"]
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "locationCode": { "type": "string" },
+        "zone": { "type": ["string", "null"] },
+        "capacity": { "type": ["integer", "null"] },
+        "used": { "type": ["integer", "null"] },
+        "status": { "type": ["string", "null"] },
+        "lastInventoryAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "DispatchTask": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "taskNo": { "type": ["string", "null"] },
+        "type": { "type": ["string", "null"] },
+        "priority": { "type": ["integer", "null"] },
+        "status": { "type": ["string", "null"] },
+        "relatedOrderNo": { "type": ["string", "null"] },
+        "locationFrom": { "type": ["string", "null"] },
+        "locationTo": { "type": ["string", "null"] },
+        "assignedTo": { "type": ["string", "null"] },
+        "createdAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "TraceEvent": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "batchNo": { "type": "string" },
+        "eventType": { "type": ["string", "null"] },
+        "timestamp": { "type": ["string", "null"], "format": "date-time" },
+        "ref": { "type": ["string", "null"] },
+        "location": { "type": ["string", "null"] },
+        "qty": { "type": ["integer", "null"] }
+      },
+      "required": ["batchNo"]
+    }
+  }
+}
