@@ -31,13 +31,34 @@ public class InboundOrderController {
         return ApiResponse.ok(sub, p);
     }
 
+    @GetMapping("/{id}")
+    public ApiResponse<InboundOrder> getById(@PathVariable Long id) {
+        InboundOrder o = mapper.selectById(id);
+        if (o == null) return ApiResponse.error(404, "not found");
+        return ApiResponse.ok(o);
+    }
+
     @PostMapping
     public ApiResponse<InboundOrder> create(@RequestBody InboundOrder req) {
-//        if (req.getOrderNo() == null || req.getOrderNo().isBlank()) {
-//            return ApiResponse.error(400, "orderNo required");
-//        }
         if (req.getCreatedAt() == null) req.setCreatedAt(LocalDateTime.now());
         mapper.insert(req);
         return ApiResponse.ok(req);
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<InboundOrder> update(@PathVariable Long id, @RequestBody InboundOrder req) {
+        InboundOrder exist = mapper.selectById(id);
+        if (exist == null) return ApiResponse.error(404, "not found");
+        req.setId(id);
+        mapper.updateById(req);
+        InboundOrder updated = mapper.selectById(id);
+        return ApiResponse.ok(updated);
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        int r = mapper.deleteById(id);
+        if (r <= 0) return ApiResponse.error(404, "not found");
+        return ApiResponse.ok(null);
     }
 }

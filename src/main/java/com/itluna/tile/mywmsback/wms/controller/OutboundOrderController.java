@@ -4,9 +4,6 @@ import com.itluna.tile.mywmsback.wms.dto.ApiResponse;
 import com.itluna.tile.mywmsback.wms.dto.PageInfo;
 import com.itluna.tile.mywmsback.wms.model.OutboundOrder;
 import com.itluna.tile.mywmsback.wms.repo.OutboundOrderMapper;
-import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,8 +11,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/wms/outbound-orders")
 public class OutboundOrderController {
-
-    private static final Logger logger = LoggerFactory.getLogger(OutboundOrderController.class);
 
     private final OutboundOrderMapper mapper;
 
@@ -35,10 +30,34 @@ public class OutboundOrderController {
         return ApiResponse.ok(sub, p);
     }
 
+    @GetMapping("/{id}")
+    public ApiResponse<OutboundOrder> getById(@PathVariable Long id) {
+        OutboundOrder o = mapper.selectById(id);
+        if (o == null) return ApiResponse.error(404, "not found");
+        return ApiResponse.ok(o);
+    }
+
     @PostMapping
-    public ApiResponse<OutboundOrder> create(@RequestBody OutboundOrder req, HttpServletRequest request) {
+    public ApiResponse<OutboundOrder> create(@RequestBody OutboundOrder req) {
         if (req.getCreatedAt() == null) req.setCreatedAt(LocalDateTime.now());
         mapper.insert(req);
         return ApiResponse.ok(req);
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<OutboundOrder> update(@PathVariable Long id, @RequestBody OutboundOrder req) {
+        OutboundOrder exist = mapper.selectById(id);
+        if (exist == null) return ApiResponse.error(404, "not found");
+        req.setId(id);
+        mapper.updateById(req);
+        OutboundOrder updated = mapper.selectById(id);
+        return ApiResponse.ok(updated);
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        int r = mapper.deleteById(id);
+        if (r <= 0) return ApiResponse.error(404, "not found");
+        return ApiResponse.ok(null);
     }
 }
