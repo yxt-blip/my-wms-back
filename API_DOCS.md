@@ -182,19 +182,66 @@
 
 - 说明：写操作会被 AOP 切面自动记录到 `audit_logs`，无需 Controller 手动写入。
 
-7. 仪表盘（Dashboard）
+7. 作业调度（Dispatch Tasks） — 完整 CRUD
+- 基本路径：/api/wms/dispatch-tasks
+- 说明：用于创建、查询和管理仓库的作业调度任务，例如拣货/移库/盘点任务等。
+
+- 列表
+  - 方法：GET
+  - URL: /api/wms/dispatch-tasks
+  - Query: type (可选，用于按任务类型过滤), page, size
+  - 返回：ApiResponse<List<DispatchTask>> + page
+  - DispatchTask 关键字段：id, taskNo, type, priority, status, relatedOrderNo, locationFrom, locationTo, assignedTo, createdAt
+
+- 获取单条
+  - 方法：GET
+  - URL: /api/wms/dispatch-tasks/{id}
+  - 返回：ApiResponse<DispatchTask>
+  - 示例：curl -X GET "http://localhost:8080/api/wms/dispatch-tasks/1" -H "Authorization: Bearer <token>"
+
+- 创建
+  - 方法：POST
+  - URL: /api/wms/dispatch-tasks
+  - Body 示例:
+    ```json
+    {
+      "taskNo": "DT-202605-001",
+      "type": "PICK",
+      "priority": 5,
+      "relatedOrderNo": "OUT-202605-010",
+      "locationFrom": "A-01-01",
+      "locationTo": "Packing-01",
+      "assignedTo": "picker01"
+    }
+    ```
+  - 返回：ApiResponse<DispatchTask>（包含 id 与 createdAt）
+
+- 更新
+  - 方法：PUT
+  - URL: /api/wms/dispatch-tasks/{id}
+  - Body: 更新字段 JSON（例如 status、assignedTo）
+  - 返回：ApiResponse<DispatchTask>（更新后的实体）
+
+- 删除
+  - 方法：DELETE
+  - URL: /api/wms/dispatch-tasks/{id}
+  - 返回：ApiResponse.ok(null)
+
+- 说明：写操作会被 AOP 自动记录到 `audit_logs`。
+
+8. 仪表盘（Dashboard）
 - 概览
   - URL: GET /api/wms/dashboard
   - 返回: ApiResponse<object>，关键字段：kpis, lowStockCount, alertCount, trends, categories, progress
 
-8. 审计日志（Audit Logs）
+9. 审计日志（Audit Logs）
 - 表: audit_logs
   - 字段包括：id, user_id, username, action, resource_type, resource_id, request_payload, result, ip, user_agent, duration_ms, created_at
 - 查询（API）：
   - GET /api/wms/audit-logs?page=&size=&action=&username=&from=&to=&sort=
   - 示例：curl -X GET "http://localhost:8080/api/wms/audit-logs?page=0&size=20&action=OUTBOUND_CREATE" -H "Authorization: Bearer <token>"
 
-9. 初始化与开发账号
+10. 初始化与开发账号
 - 脚本位置: sql/create_mywms.sql
 - 开发用 admin（仅用于开发/测试）：
   ```sql
@@ -202,12 +249,12 @@
   ```
   - 说明：若 password_hash 不是 bcrypt，后端会在首次登录时自动用 BCrypt 重哈希并写回数据库。
 
-10. 错误处理建议与前端注意事项
+11. 错误处理建议与前端注意事项
 - 统一约定：code === 0 成功，非 0 表示错误；前端根据 code 做统一处理（401 -> 跳转登录）
 - token 存储建议：优先 httpOnly cookie，或短时内存；避免 localStorage 的 XSS 风险
 - 审计延迟：审计写入为异步，短时间内可能未立即可见
 
-11. 常见调试命令（PowerShell / curl 示例）
+12. 常见调试命令（PowerShell / curl 示例）
 - 登录获取 token：
   ```bash
   curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"admin123"}'
@@ -226,7 +273,7 @@
     curl -X DELETE http://localhost:8080/api/wms/locations/1 -H "Authorization: Bearer <token>"
     ```
 
-12. 后续可选项
+13. 后续可选项
 - 将 Jwt secret 配置化（application.properties / 环境变量）
 - 增加审计查询更多筛选项或导出功能
 - 将审计写入改为消息队列以提升吞吐与可靠性
