@@ -207,6 +207,56 @@ INSERT INTO dispatch_task (task_no, type, priority, status, related_order_no, lo
 ('TASK-002','PICK',2,'PENDING','OUT-202605-001','A-05-03',NULL,NULL),
 ('TASK-003','REPLENISH',4,'COMPLETED',NULL,'C-01-01','A-01-01','robot-1');
 
+-- Users table
+CREATE TABLE IF NOT EXISTS `users` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(100) NOT NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `full_name` VARCHAR(200) DEFAULT NULL,
+  `email` VARCHAR(200) DEFAULT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_users_username` (`username`),
+  KEY `idx_users_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Tokens table (用于持久化 session token)
+CREATE TABLE IF NOT EXISTS `tokens` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `token` VARCHAR(255) NOT NULL,
+  `user_id` BIGINT NOT NULL,
+  `issued_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `expires_at` TIMESTAMP NOT NULL,
+  `revoked` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_tokens_token` (`token`),
+  KEY `idx_tokens_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Audit logs table
+CREATE TABLE IF NOT EXISTS `audit_logs` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT DEFAULT NULL,
+  `username` VARCHAR(100) DEFAULT NULL,
+  `action` VARCHAR(100) NOT NULL,
+  `resource_type` VARCHAR(50) DEFAULT NULL,
+  `resource_id` VARCHAR(100) DEFAULT NULL,
+  `request_payload` TEXT,
+  `result` TEXT,
+  `ip` VARCHAR(45) DEFAULT NULL,
+  `user_agent` VARCHAR(255) DEFAULT NULL,
+  `duration_ms` INT DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_user_created` (`user_id`, `created_at`),
+  KEY `idx_audit_action_created` (`action`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Insert a default admin user (开发用，明文密码将被首次登录时自动转为 BCrypt 哈希)
+INSERT INTO users (username, password_hash, full_name, email) VALUES ('admin', 'admin123', 'Administrator', 'admin@example.com');
+
 -- 14) 额外索引建议（根据查询场景添加）
 -- 例如：按 sku+batch 常用查询
 CREATE INDEX IF NOT EXISTS idx_inventory_sku_batch ON inventory_item(sku, batch_no);

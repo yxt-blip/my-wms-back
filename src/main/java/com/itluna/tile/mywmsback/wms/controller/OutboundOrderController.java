@@ -4,14 +4,18 @@ import com.itluna.tile.mywmsback.wms.dto.ApiResponse;
 import com.itluna.tile.mywmsback.wms.dto.PageInfo;
 import com.itluna.tile.mywmsback.wms.model.OutboundOrder;
 import com.itluna.tile.mywmsback.wms.repo.OutboundOrderMapper;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
-
 import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/wms/outbound-orders")
 public class OutboundOrderController {
+
+    private static final Logger logger = LoggerFactory.getLogger(OutboundOrderController.class);
 
     private final OutboundOrderMapper mapper;
 
@@ -32,10 +36,7 @@ public class OutboundOrderController {
     }
 
     @PostMapping
-    public ApiResponse<OutboundOrder> create(@RequestBody OutboundOrder req) {
-//        if (req.getOrderNo() == null || req.getOrderNo().isBlank()) {
-//            return ApiResponse.error(400, "orderNo required");
-//        }
+    public ApiResponse<OutboundOrder> create(@RequestBody OutboundOrder req, HttpServletRequest request) {
         if (req.getCreatedAt() == null) req.setCreatedAt(LocalDateTime.now());
         mapper.insert(req);
         return ApiResponse.ok(req);

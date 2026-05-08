@@ -13,9 +13,10 @@ public class CorsConfig {
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
         // 允许前端地址
-        config.addAllowedOrigin("http://localhost:5173");
+//        config.addAllowedOrigin("http://localhost:5173");
         // 允许所有请求头
         config.addAllowedHeader("*");
+        config.addAllowedOriginPattern("*");
         // 允许所有请求方式
         config.addAllowedMethod("*");
         // 允许携带Cookie

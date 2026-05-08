@@ -1,207 +1,166 @@
-# my-wms-back API 文档（供前端对接）
+# 项目接口文档（简体中文）
 
->> 说明
-- 所有响应均为统一包装类型：ApiResponse<T>
-  - 成功：{ "code": 0, "message": "ok", "data": ..., "page": ... }
-  - 失败：{ "code": 非0 错误码, "message": "错误信息", "data": null, "page": null }
-- 分页信息由 PageInfo 返回（可选字段 page/size/totalElements/totalPages）
-- 所有 API 基础路径都以 `/api/wms` 开头
+说明：本文件以方便前端对接为目标，包含认证、库存、仪表盘、出库创建与审计等核心接口的请求/响应格式、示例、注意事项与初始化说明。
 
----
+1. 通用响应格式
+- 所有接口均返回统一包装类型 ApiResponse<T>：
+  - code: int （0 表示成功，非 0 表示错误）
+  - message: string （提示信息）
+  - data: T （接口返回的具体数据）
+  - page: PageInfo | null （分页接口返回分页信息）
 
-## 1. 仪表盘
-### GET /api/wms/dashboard
-- 描述：获取页面展示用的仪表盘数据（KPIs、趋势、分类、进度、告警数）
-- 请求参数：无
-- 返回示例：
-```
+- PageInfo 字段：
+  - page: 当前页（从 0 开始）
+  - size: 每页大小
+  - totalElements: 总记录数
+  - totalPages: 总页数
+
+示例成功响应：
+```json
 {
   "code": 0,
   "message": "ok",
-  "data": {
-    "kpis": [ { "label": "总库存", "value": "10,462", "unit": "件", "trend": "+6.8%" } ],
-    "trends": [ { "date": "05-06", "inbound": 260, "outbound": 245, "inventory": 1046 } ],
-    "categories": [ { "name": "原材料", "value": 36 } ],
-    "progress": [ { "name": "采购到货", "value": 92 } ],
-    "alertCount": 7
-  },
+  "data": { ... },
   "page": null
 }
 ```
 
----
-
-## 2. 库存（Inventory）
-基础路径：`/api/wms/inventory`
-
-### GET /api/wms/inventory
-- 描述：按关键字/类别搜索库存并分页
-- Query 参数：
-  - keyword (string, optional) — 搜索关键词（匹配 name / sku / batchNo）
-  - category (string, optional) — 类别过滤
-  - page (int, default=0) — 页码（从0开始）
-  - size (int, default=20) — 每页大小
-  - sort (string, optional) — 排序字段（目前后端未实现复杂排序，保留参数）
-- 成功返回：ApiResponse<List<InventoryItem>>，并带 PageInfo
-- 错误情况：page < 0 或 size <=0 返回 code 1001
-- InventoryItem 字段示例:
-```
-{
-  "id": 1001,
-  "name": "电阻 AA-100",
-  "sku": "AA-100",
-  "category": "电子",
-  "quantity": 500,
-  "locationId": 12,
-  "batchNo": "BATCH-20260501",
-  "createdAt": "2026-05-07T..."
-}
-```
-- 返回示例：
-```
-{
-  "code": 0,
-  "message": "ok",
-  "data": [ /* InventoryItem 列表 */ ],
-  "page": { "page":0, "size":20, "totalElements": 123, "totalPages":7 }
-}
-```
-
----
-
-## 3. 入库单（Inbound Orders）
-基础路径：`/api/wms/inbound-orders`
-
-### GET /api/wms/inbound-orders
-- 描述：分页获取所有入库单（后端从 mapper.selectList(null) 取全部并做 subList）
-- Query 参数：
-  - page (int, default=0)
-  - size (int, default=20)
-- 返回：ApiResponse<List<InboundOrder>>，带 PageInfo
-
-### POST /api/wms/inbound-orders
-- 描述：创建入库单（直接使用请求体映射为 InboundOrder 并 insert）
-- 请求体（JSON）：InboundOrder 对象（至少需要 orderNo）
-- 校验：若 orderNo 为空返回 ApiResponse.error(400, "orderNo required")
-- 后端会在 createdAt 为空时设置为当前时间
-- 返回：创建后的 InboundOrder（包含数据库生成的 id）
-
----
-
-## 4. 出库单（Outbound Orders）
-基础路径：`/api/wms/outbound-orders`
-
-### GET /api/wms/outbound-orders
-- 描述：分页获取出库单（实现同入库单）
-- Query 参数：page, size
-- 返回：ApiResponse<List<OutboundOrder>>，带 PageInfo
-
-### POST /api/wms/outbound-orders
-- 描述：创建出库单（请求体为 OutboundOrder，需 orderNo）
-- 校验：若 orderNo 缺失返回 400
-- 返回：创建后的 OutboundOrder
-
----
-
-## 5. 位置（Locations）
-基础路径：`/api/wms/locations`
-
-### GET /api/wms/locations
-- 描述：返回所有仓位信息
-- 返回：ApiResponse<List<Location>>
-- Location 字段示例：
-```
-{
-  "id": 1,
-  "locationCode": "A01",
-  "zone": "A区",
-  "capacity": 1000,
-  "used": 200,
-  "status": "ACTIVE",
-  "lastInventoryAt": "2026-05-01T10:00:00"
-}
-```
-
----
-
-## 6. 调度任务（Dispatch Tasks）
-基础路径：`/api/wms/dispatch-tasks`
-
-### GET /api/wms/dispatch-tasks
-- 描述：分页获取调度任务，可按 type 过滤
-- Query 参数：
-  - type (string, optional) — 任务类型过滤
-  - page (int, default=0)
-  - size (int, default=20)
-- 返回：ApiResponse<List<DispatchTask>>，带 PageInfo
-- DispatchTask 示例字段：{ "id":..., "type":"PICK", "status":"OPEN", ... }
-
----
-
-## 7. 跟踪事件（Trace Events）
-基础路径：`/api/wms/traces`
-
-### GET /api/wms/traces/{batchNo}
-- 描述：按批次号查询 TraceEvent 列表（按 timestamp 升序）
-- Path 参数：
-  - batchNo (string) — 批次号
-- 返回：ApiResponse<List<TraceEvent>>
-- 如果没有找到事件，返回 ApiResponse.error(404, "not found")
-- TraceEvent 示例字段：
-```
-{
-  "id": 1,
-  "batchNo": "BATCH-20260501",
-  "eventType": "INBOUND",
-  "timestamp": "2026-05-01T10:00:00",
-  "ref": "PO-12345",
-  "location": "A区-01",
-  "qty": 100
-}
-```
-
----
-
-## 错误码汇总（后端当前实现）
-- 0: 成功
-- 1001: 分页参数错误（page/size）
-- 400: 请求体缺少必需字段（e.g. orderNo）
-- 404: 资源未找到（TraceEvent 查询为空的情况）
-
----
-
-## 前端对接建议
-1. 所有请求使用 Content-Type: application/json。
-2. 对于分页接口，page 从 0 开始。
-3. 后端返回的时间字段为 ISO-8601 字符串（LocalDateTime 的默认序列化），请按需处理为本地时区或显示格式。
-4. 对于可能返回大量数据的接口（mapper.selectList(null) 直接返回全部），请在前端谨慎使用大页 size，或联系后端优化接口增加数据库级分页。
-
----
-
-## 附：JSON Schema
-项目根目录下提供了自动生成的 JSON Schema 文件 `API_SCHEMAS.json`，包含以下定义：
-- ApiResponse
-- PageInfo
-- InventoryItem
-- InboundOrder
-- OutboundOrder
-- Location
-- DispatchTask
-- TraceEvent
-
-前端可以直接使用该文件做请求/响应校验或导入到 API Mock 工具中。
-
-示例（引用 InventoryItem schema 验证工具中使用）：
+示例错误响应：
 ```json
 {
-  "$ref": "./API_SCHEMAS.json#/definitions/InventoryItem"
+  "code": 401,
+  "message": "invalid credentials",
+  "data": null,
+  "page": null
 }
 ```
 
+2. 认证（Auth）
+- 登录
+  - URL: POST /api/auth/login
+  - Headers: Content-Type: application/json
+  - Body JSON:
+    { "username": "admin", "password": "admin123" }
+  - 成功返回：code=0，data 示例：
+    ```json
+    {
+      "token": "<jwt-string>",
+      "expiresAt": "2026-05-08T20:00:00",
+      "user": { "id": 1, "username": "admin", "fullName": "Administrator", "email": "admin@example.com" }
+    }
+    ```
+  - 错误码：
+    - 400: 参数缺失
+    - 401: 凭证错误
+  - 说明：返回的 token 为 JWT（HMAC256）；后续请求请在 Header 中携带：Authorization: Bearer <token> 或 X-Auth-Token: <token>
+
+- 登出
+  - URL: POST /api/auth/logout
+  - Headers: Authorization: Bearer <token> 或 X-Auth-Token
+  - 返回: ApiResponse.ok(null)
+  - 说明：JWT 为无状态 token，服务端默认不保存黑名单；logout 仅建议客户端删除本地 token。如需立即废弃请告知以实现黑名单方案。
+
+3. 库存接口（Inventory）
+- 列表
+  - URL: GET /api/wms/inventory
+  - Query 参数：keyword, category, page (默认 0), size (默认 20), sort
+  - 返回: ApiResponse<List<InventoryItem>>，并返回 page: PageInfo
+  - InventoryItem 关键字段：
+    - id, name, sku, category, quantity, locationId, batchNo, createdAt
+    - status: "低库存" 或 "正常"（后端会按阈值设置，前端可直接使用 item.status === '低库存'）
+  - 示例：
+    ```bash
+    curl -X GET "http://localhost:8080/api/wms/inventory?page=0&size=20" -H "Authorization: Bearer <token>"
+    ```
+
+4. 仪表盘（Dashboard）
+- 概览
+  - URL: GET /api/wms/dashboard
+  - 返回: ApiResponse<object>，data 关键字段：
+    - kpis: [{ label, value, unit?, trend? }, ...]（包含低库存项）
+    - lowStockCount: number
+    - alertCount: number（等于 lowStockCount）
+    - trends: 近7天的 inbound/outbound/inventory 快照
+    - categories: 按 category 聚合的 { name, value }
+    - progress: 如采购到货进度
+  - 说明：alertCount 已由后端统计低库存数，不再硬编码。
+
+5. 出库单（Outbound Orders）
+- 创建
+  - URL: POST /api/wms/outbound-orders
+  - Headers: Authorization: Bearer <token>, Content-Type: application/json
+  - Body: OutboundOrder JSON（至少包含必要字段，如 orderNo, customer, quantity, destination 等，详见后端模型）
+  - 返回: ApiResponse<OutboundOrder>（返回包含 id 的创建后实体）
+  - 审计：创建成功后后端会异步写入 audit_logs（action=OUTBOUND_CREATE, resource_type=OutboundOrder, resource_id=订单 id, user_id/username 从 token 提取），记录 ip 与 user agent
+
+6. 审计日志（审计表说明）
+- 表: audit_logs
+  - 字段包括：id, user_id, username, action, resource_type, resource_id, request_payload, result, ip, user_agent, duration_ms, created_at
+- 查询示例（直接在 DB）：
+  ```sql
+  SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50;
+  ```
+- 若需要前端查看审计日志，可请求新增分页查询接口 /api/wms/audit-logs（我可以实现）
+
+- 新增接口：分页/筛选审计日志
+  - URL: GET /api/wms/audit-logs
+  - Headers: Authorization: Bearer <token>
+  - Query 参数（全部可选）：
+    - action: string（按 action 精确匹配）
+    - username: string（按 username 精确匹配）
+    - from: ISO DateTime（例如 2026-05-01T00:00:00）
+    - to: ISO DateTime
+    - page: int（从 0 开始，默认 0）
+    - size: int（默认 20）
+    - sort: string（例如 created_at,desc 或 created_at,asc; 默认按 created_at desc）
+  - 返回: ApiResponse<List<AuditLog>>，并在 page 字段返回分页信息 PageInfo
+  - 示例请求：
+    ```bash
+    curl -X GET "http://localhost:8080/api/wms/audit-logs?page=0&size=20&action=OUTBOUND_CREATE" -H "Authorization: Bearer <token>"
+    ```
+  - 示例响应（精简）：
+    ```json
+    {
+      "code": 0,
+      "message": "ok",
+      "data": [ { "id": 123, "userId": 1, "username": "admin", "action": "OUTBOUND_CREATE", "resourceType": "OutboundOrder", "resourceId": "45", "ip": "127.0.0.1", "userAgent": "...", "createdAt": "2026-05-08T12:34:56" }, ... ],
+      "page": { "page":0, "size":20, "totalElements": 157, "totalPages": 8 }
+    }
+    ```
+
+7. 初始化与开发账号
+- 脚本位置: sql/create_mywms.sql
+- 我已在脚本中插入一条开发用 admin 记录（仅 dev）：
+  ```sql
+  INSERT INTO users (username, password_hash, full_name, email) VALUES ('admin', 'admin123', 'Administrator', 'admin@example.com');
+  ```
+- 说明：服务端会检测存储的 password_hash 是否为 bcrypt（以 "$2" 开头）。如果不是 bcrypt 并且明文匹配，会在首次登录时用 BCrypt 对密码重哈希并写回数据库，从而保证后续为安全存储。上线前请务必替换为强随机 bcrypt 哈希并删除示例账号。
+
+8. 错误处理建议与前端注意事项
+- 若接口返回 code !== 0，前端应显示 message 并根据 code 做处理（401 -> 跳转登录）
+- token 存储建议：优先 httpOnly cookie，或在内存中保存，避免 localStorage 的 XSS 风险
+- token 过期处理：后端返回 401 时前端应引导用户重新登录
+
+9. 常见调试命令（PowerShell / curl 示例）
+- 登录并获取 token：
+  ```bash
+  curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"admin123"}'
+  ```
+- 列库存：
+  ```bash
+  curl -X GET "http://localhost:8080/api/wms/inventory?page=0&size=20" -H "Authorization: Bearer <token>"
+  ```
+- 创建出库：
+  ```bash
+  curl -X POST http://localhost:8080/api/wms/outbound-orders -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"orderNo":"OUT-202605-999","customer":"客户X","quantity":10}'
+  ```
+
+10. 后续可选项（如需我实现）
+- 将 Jwt secret 从代码硬编码改为配置化（application.properties / 环境变量），并在 README 中说明部署时如何注入
+- 添加审计日志分页/筛选接口
+- 添加用户管理（创建/修改密码/启用禁用）接口
+- 使用 Redis 黑名单或 short-lifetime + refresh token 方案以支持立即强制登出
+
 ---
 
-## 额外说明：低库存标记与 Dashboard 预警
-- `GET /api/wms/inventory` 的每个 InventoryItem 现在包含 `status` 字段（字符串），用于前端显示库存状态。
-- 规则（当前实现）：若 `quantity <= 100` 则 `status = "低库存"`，否则 `status = "正常"`。
-- Dashboard 的 `overview.alertCount` 为后端在 `/api/wms/dashboard` 直接计算并返回的预警计数（示例值 7），可能来自多个来源（低库存、逾期入库、异常任务等）。
-- 因此前端在显示“低库存数”时，应统计 `/api/wms/inventory` 返回的 items 里 `status === '低库存'` 的数量；Dashboard 的 `alertCount` 并不等同于仅低库存计数，若需要一致请与后端协同定义统一来源或把低库存计数单独返回（可由后端在 /dashboard 中额外返回 lowStockCount 字段）。
+如果你希望我把该文档转为 OpenAPI（yaml/json）或新增审计查询 API，请回复我将继续实现。
