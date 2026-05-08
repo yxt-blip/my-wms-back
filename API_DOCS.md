@@ -1,6 +1,6 @@
 # 项目接口文档（简体中文）
 
-说明：本文件以方便前端对接为目标，包含认证、库存、入库、出库、仪表盘、审计等核心接口的请求/响应格式、示例、注意事项与初始化说明。
+说明：本文件以方便前端对接为目标，包含认证、库存、入库、出库、库位、仪表盘、审计等核心接口的请求/响应格式、示例、注意事项与初始化说明。
 
 1. 通用响应格式
 - 所有接口均返回统一包装类型 ApiResponse<T>：
@@ -136,53 +136,97 @@
 
 - 说明：所有写操作（创建/更新/删除）会被 AOP 切面自动记录到 `audit_logs`，包含 userId/username、action、resourceType、resourceId、ip、userAgent、result 等信息。
 
-6. 仪表盘（Dashboard）
+6. 库位管理（Locations） — 完整 CRUD
+- 基本路径：/api/wms/locations
+- 说明：管理仓库中的货位/库位信息，包含编码、分区、容量、已用、状态、最近盘点时间等。
+
+- 列表
+  - 方法：GET
+  - URL: /api/wms/locations
+  - 返回：ApiResponse<List<Location>>
+  - 示例：curl -X GET "http://localhost:8080/api/wms/locations" -H "Authorization: Bearer <token>"
+
+- 获取单条
+  - 方法：GET
+  - URL: /api/wms/locations/{id}
+  - 返回：ApiResponse<Location>
+  - 示例：curl -X GET "http://localhost:8080/api/wms/locations/1" -H "Authorization: Bearer <token>"
+
+- 创建
+  - 方法：POST
+  - URL: /api/wms/locations
+  - Headers: Authorization + Content-Type: application/json
+  - Body 示例：
+    ```json
+    {
+      "locationCode": "A-01-01",
+      "zone": "A",
+      "capacity": 100,
+      "used": 0,
+      "status": "AVAILABLE",
+      "lastInventoryAt": "2026-05-08T10:00:00"
+    }
+    ```
+  - 返回：ApiResponse<Location>（包含 id 与 createdAt/lastInventoryAt）
+
+- 更新
+  - 方法：PUT
+  - URL: /api/wms/locations/{id}
+  - Body：要更新的字段 JSON（服务器以实体替换/覆盖为准）
+  - 返回：ApiResponse<Location>（更新后的实体）
+
+- 删除
+  - 方法：DELETE
+  - URL: /api/wms/locations/{id}
+  - 返回：ApiResponse.ok(null)
+
+- 说明：写操作会被 AOP 切面自动记录到 `audit_logs`，无需 Controller 手动写入。
+
+7. 仪表盘（Dashboard）
 - 概览
   - URL: GET /api/wms/dashboard
-  - 返回: ApiResponse<object>
-  - 关键字段：kpis, lowStockCount, alertCount, trends, categories, progress
+  - 返回: ApiResponse<object>，关键字段：kpis, lowStockCount, alertCount, trends, categories, progress
 
-7. 审计日志（Audit Logs）
+8. 审计日志（Audit Logs）
 - 表: audit_logs
   - 字段包括：id, user_id, username, action, resource_type, resource_id, request_payload, result, ip, user_agent, duration_ms, created_at
 - 查询（API）：
   - GET /api/wms/audit-logs?page=&size=&action=&username=&from=&to=&sort=
-  - 示例：
-    curl -X GET "http://localhost:8080/api/wms/audit-logs?page=0&size=20&action=OUTBOUND_CREATE" -H "Authorization: Bearer <token>"
+  - 示例：curl -X GET "http://localhost:8080/api/wms/audit-logs?page=0&size=20&action=OUTBOUND_CREATE" -H "Authorization: Bearer <token>"
 
-8. 初始化与开发账号
+9. 初始化与开发账号
 - 脚本位置: sql/create_mywms.sql
-- 开发用 admin：
+- 开发用 admin（仅用于开发/测试）：
   ```sql
   INSERT INTO users (username, password_hash, full_name, email) VALUES ('admin', 'admin123', 'Administrator', 'admin@example.com');
   ```
   - 说明：若 password_hash 不是 bcrypt，后端会在首次登录时自动用 BCrypt 重哈希并写回数据库。
 
-9. 错误处理建议与前端注意事项
+10. 错误处理建议与前端注意事项
 - 统一约定：code === 0 成功，非 0 表示错误；前端根据 code 做统一处理（401 -> 跳转登录）
 - token 存储建议：优先 httpOnly cookie，或短时内存；避免 localStorage 的 XSS 风险
 - 审计延迟：审计写入为异步，短时间内可能未立即可见
 
-10. 常见调试命令（PowerShell / curl 示例）
+11. 常见调试命令（PowerShell / curl 示例）
 - 登录获取 token：
   ```bash
   curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"admin123"}'
   ```
-- 库存 CRUD 示例：
+- 库位 CRUD 示例：
   - 创建：
     ```bash
-    curl -X POST http://localhost:8080/api/wms/inventory -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"name":"电阻 AA-100","sku":"AA-100","category":"电子","quantity":500}'
+    curl -X POST http://localhost:8080/api/wms/locations -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"locationCode":"A-01-01","zone":"A","capacity":100}'
     ```
   - 更新：
     ```bash
-    curl -X PUT http://localhost:8080/api/wms/inventory/1 -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"quantity":600}'
+    curl -X PUT http://localhost:8080/api/wms/locations/1 -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"capacity":120}'
     ```
   - 删除：
     ```bash
-    curl -X DELETE http://localhost:8080/api/wms/inventory/1 -H "Authorization: Bearer <token>"
+    curl -X DELETE http://localhost:8080/api/wms/locations/1 -H "Authorization: Bearer <token>"
     ```
 
-11. 后续可选项
+12. 后续可选项
 - 将 Jwt secret 配置化（application.properties / 环境变量）
 - 增加审计查询更多筛选项或导出功能
 - 将审计写入改为消息队列以提升吞吐与可靠性
