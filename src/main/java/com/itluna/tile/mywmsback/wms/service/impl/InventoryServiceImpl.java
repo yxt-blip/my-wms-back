@@ -6,20 +6,25 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.itluna.tile.mywmsback.wms.model.InventoryItem;
 import com.itluna.tile.mywmsback.wms.repo.InventoryMapper;
 import com.itluna.tile.mywmsback.wms.service.InventoryService;
+import com.itluna.tile.mywmsback.wms.util.CacheKeys;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class InventoryServiceImpl implements InventoryService {
 
     private final InventoryMapper mapper;
+    private final StringRedisTemplate redisTemplate;
 
     // 低库存阈值（可根据需求调整或外部化配置）
     private static final int LOW_STOCK_THRESHOLD = 100;
 
-    public InventoryServiceImpl(InventoryMapper mapper) {
+    public InventoryServiceImpl(InventoryMapper mapper, StringRedisTemplate redisTemplate) {
         this.mapper = mapper;
+        this.redisTemplate = redisTemplate;
     }
 
     @Override
@@ -81,8 +86,27 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public long lowStockCount() {
+        String cached = redisTemplate.opsForValue().get(CacheKeys.LOW_STOCK_COUNT);
+        if (cached != null) {
+            try {
+                return Long.parseLong(cached);
+            } catch (NumberFormatException ex) {
+                // fall through to recalc
+            }
+        }
         QueryWrapper<InventoryItem> qw = new QueryWrapper<>();
         qw.le("quantity", LOW_STOCK_THRESHOLD);
-        return mapper.selectCount(qw);
+        long cnt = mapper.selectCount(qw);
+        // write to redis with a TTL (e.g., 5 minutes)
+        redisTemplate.opsForValue().set(CacheKeys.LOW_STOCK_COUNT, String.valueOf(cnt), 5, TimeUnit.MINUTES);
+        return cnt;
+    }
+
+    @Override
+    public void refreshLowStockCache() {
+        QueryWrapper<InventoryItem> qw = new QueryWrapper<>();
+        qw.le("quantity", LOW_STOCK_THRESHOLD);
+        long cnt = mapper.selectCount(qw);
+        redisTemplate.opsForValue().set(CacheKeys.LOW_STOCK_COUNT, String.valueOf(cnt), 5, TimeUnit.MINUTES);
     }
 }

@@ -77,6 +77,11 @@
 - 备注与前端注意点：
   - 后端会在返回的 InventoryItem 中设置 status 字段（"低库存" 或 "正常"），前端无需自己判断阈值。
   - 创建/更新时请不要在请求中传密码等敏感字段；若有敏感字段需要审计，请与后端约定脱敏规则。
+  - 低库存预警使用 Redis 缓存以减轻数据库负载：
+    - Redis Key: `wms:lowStockCount`
+    - 缓存 TTL: 5 分钟（如果读到非法值或缓存 miss，会回退到数据库并重建缓存）。
+    - 写操作一致性：当后端发生可能影响库存的写操作（例如在 `POST/PUT/DELETE` 的库存、入库、出库接口）时，服务端会在写库成功后主动刷新（重建）该缓存，保证 Redis 与数据库的一致性。
+    - 前端无需直接访问 Redis；直接使用后端的 `/api/wms/dashboard` 和 `/api/wms/inventory` 接口即可获得一致的低库存数据。
 
 4. 入库管理（Inbound Orders） — 完整 CRUD
 - 列表
@@ -233,6 +238,7 @@
 - 概览
   - URL: GET /api/wms/dashboard
   - 返回: ApiResponse<object>，关键字段：kpis, lowStockCount, alertCount, trends, categories, progress
+  - 说明：`lowStockCount` 与 `alertCount` 均使用后端实际计算的低库存数（来自 `InventoryService.lowStockCount()`），不再硬编码为固定值；该计算优先从 Redis 缓存读取（见库存部分的缓存说明）。
 
 9. 审计日志（Audit Logs）
 - 表: audit_logs

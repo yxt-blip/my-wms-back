@@ -53,6 +53,8 @@ public class InventoryController {
     public ApiResponse<InventoryItem> create(@RequestBody InventoryItem req) {
         if (req.getCreatedAt() == null) req.setCreatedAt(LocalDateTime.now());
         mapper.insert(req);
+        // 更新缓存：先写 DB，再刷新低库存缓存
+        service.refreshLowStockCache();
         return ApiResponse.ok(req);
     }
 
@@ -62,6 +64,8 @@ public class InventoryController {
         if (exist == null) return ApiResponse.error(404, "not found");
         req.setId(id);
         mapper.updateById(req);
+        // 更新缓存
+        service.refreshLowStockCache();
         InventoryItem updated = mapper.selectById(id);
         return ApiResponse.ok(updated);
     }
@@ -70,6 +74,8 @@ public class InventoryController {
     public ApiResponse<Void> delete(@PathVariable Long id) {
         int r = mapper.deleteById(id);
         if (r <= 0) return ApiResponse.error(404, "not found");
+        // 更新缓存
+        service.refreshLowStockCache();
         return ApiResponse.ok(null);
     }
 }

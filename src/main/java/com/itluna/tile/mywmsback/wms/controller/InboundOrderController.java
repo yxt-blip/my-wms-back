@@ -4,6 +4,7 @@ import com.itluna.tile.mywmsback.wms.dto.ApiResponse;
 import com.itluna.tile.mywmsback.wms.dto.PageInfo;
 import com.itluna.tile.mywmsback.wms.model.InboundOrder;
 import com.itluna.tile.mywmsback.wms.repo.InboundOrderMapper;
+import com.itluna.tile.mywmsback.wms.service.InventoryService;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -14,9 +15,11 @@ import java.util.List;
 public class InboundOrderController {
 
     private final InboundOrderMapper mapper;
+    private final InventoryService inventoryService;
 
-    public InboundOrderController(InboundOrderMapper mapper) {
+    public InboundOrderController(InboundOrderMapper mapper, InventoryService inventoryService) {
         this.mapper = mapper;
+        this.inventoryService = inventoryService;
     }
 
     @GetMapping
@@ -42,6 +45,8 @@ public class InboundOrderController {
     public ApiResponse<InboundOrder> create(@RequestBody InboundOrder req) {
         if (req.getCreatedAt() == null) req.setCreatedAt(LocalDateTime.now());
         mapper.insert(req);
+        // 可能会影响库存，刷新低库存缓存
+        inventoryService.refreshLowStockCache();
         return ApiResponse.ok(req);
     }
 
@@ -51,6 +56,8 @@ public class InboundOrderController {
         if (exist == null) return ApiResponse.error(404, "not found");
         req.setId(id);
         mapper.updateById(req);
+        // 刷新缓存
+        inventoryService.refreshLowStockCache();
         InboundOrder updated = mapper.selectById(id);
         return ApiResponse.ok(updated);
     }
@@ -59,6 +66,8 @@ public class InboundOrderController {
     public ApiResponse<Void> delete(@PathVariable Long id) {
         int r = mapper.deleteById(id);
         if (r <= 0) return ApiResponse.error(404, "not found");
+        // 刷新缓存
+        inventoryService.refreshLowStockCache();
         return ApiResponse.ok(null);
     }
 }
