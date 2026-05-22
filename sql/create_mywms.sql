@@ -53,7 +53,7 @@ CREATE TABLE `inbound_order` (
 DROP TABLE IF EXISTS `inbound_order_item`;
 CREATE TABLE `inbound_order_item` (
   `id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
-  `inbound_order_id` BIGINT NOT NULL,
+  `inbound_order_id` BIGINT NOT NULL,+
   `sku` VARCHAR(100) NOT NULL,
   `name` VARCHAR(255),
   `qty` INT DEFAULT 0,
