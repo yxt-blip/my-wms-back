@@ -287,3 +287,66 @@
 ---
 
 如需我把文档再生成 OpenAPI (yaml/json) 或增加用户角色权限控制，请告诉我下一步。
+
+## 呆滞物料（Stagnant Items）
+
+说明：定期检测连续长时间（默认 180 天）没有入库、出库或盘点/移动记录的物料，并将检测结果写入 `stagnant_items` 表，供页面查看与导出。
+
+- 建表脚本：`sql/create_stagnant_items.sql`（已包含在仓库）
+- 判定逻辑（实现要点）：按 SKU 聚合三类来源的最近活动时间：
+  - 入库：`inbound_order_item` -> `inbound_order.created_at`
+  - 出库：`outbound_order_item` -> `outbound_order.created_at`
+  - 盘点/移动：`trace_event.timestamp`（通过 `trace_event.batch_no` 关联 `inventory_item.batch_no` 获取 SKU）
+  - 计算每个 SKU 的 last_activity = GREATEST(last_in, last_out, last_inv)，如果 last_activity <= NOW() - INTERVAL idleDays DAY 则视为呆滞。
+  - 默认阈值：`idleDays = 180`（可在 `application.properties` 中通过 `stagnant.idle.days` 配置）。
+
+- 数据表（简要字段）：
+  - `stagnant_items`：id, item_id, sku, last_in_time, last_out_time, last_inv_time, last_activity, days_idle, status, detected_at, updated_at, remark
+  - 主键/唯一键：`sku`（建表脚本使用 `UNIQUE KEY uk_sku (sku)`），并对 `last_activity` 建索引以便筛选。
+
+- 调度（定时任务）：
+  - 实现：`src/main/java/com/itluna/tile/mywmsback/wms/bootstrap/StagnantItemScheduler.java`
+  - 默认 Cron：每天凌晨 02:00 执行（`@Scheduled(cron = "0 0 2 * * ?")`）。
+  - 手动触发：提供了一个用于开发/测试的接口（下述）可立即触发一次检测。
+
+- 接口（HTTP / REST）
+  1. 列表（查看）
+     - URL：GET /api/stagnant-items
+     - 说明：返回当前 `stagnant_items` 表中的记录（目前实现为全量返回，前端可按需过滤/分页，后续可扩展为分页接口）
+     - 返回格式：统一包装 `ApiResponse<List<StagnantItemDto>>`
+  2. 导出 CSV
+     - URL：GET /api/stagnant-items/export
+     - 说明：按当前筛选导出 CSV 文件（Content-Type: text/csv），列示 sku、last_activity、days_idle、detected_at 等列
+  3. 手动触发检测（开发/测试用）
+     - URL：POST /api/stagnant-items/refresh
+     - 参数：可选 `days`（覆盖默认阈值，例如 `?days=180`）
+     - 说明：同步执行一次检测逻辑并写入/更新 `stagnant_items` 表（受权限控制可视实际需求开放）
+
+- 使用示例（curl）
+  - 列表：
+    ```bash
+    curl -X GET "http://localhost:8080/api/stagnant-items" -H "Authorization: Bearer <token>"
+    ```
+  - 导出：
+    ```bash
+    curl -X GET "http://localhost:8080/api/stagnant-items/export" -H "Authorization: Bearer <token>" -o stagnant_items.csv
+    ```
+  - 手动触发：
+    ```bash
+    curl -X POST "http://localhost:8080/api/stagnant-items/refresh?days=180" -H "Authorization: Bearer <token>"
+    ```
+
+- 实现注意事项与已知限制
+  - trace_event -> sku 的映射目前通过 `batch_no` 与 `inventory_item.batch_no` 关联；若你们的盘点/移动数据不按批次存储，需调整该部分 SQL。
+  - 当前 SQL 聚合会仅包含在入库/出库/trace_event 中出现过的 sku。若需把“从未出现任何入/出/盘点记录”的库存项也视为呆滞，需要额外把 `inventory_item` 中未出现在聚合结果的 sku 纳入判定逻辑。
+  - 性能：对大表请使用分批处理、合适索引或数据库侧增量策略（示例索引：`idx_inventory_sku`, `idx_trace_batch_no`, `idx_inbound_created_at` 等）。
+  - 并发：多实例部署时请使用分布式锁（例如 Redis 锁）以避免多个实例同时执行检测任务。
+
+- 运维 & 配置
+  - SQL/脚本路径：`sql/create_stagnant_items.sql`
+  - 阈值配置：`stagnant.idle.days`（已写入 `application.properties`，默认 180）
+  - 若需修改 Cron 时间或批量大小，请参考 `StagnantItemScheduler` 与 `StagnantItemServiceImpl` 并将配置项加入 `application.properties`（建议项：`stagnant.scheduled.cron`, `stagnant.batch.size`）。
+
+- 测试建议
+  - 单元/集成测试：模拟 inbound/outbound/trace_event 的数据，调用 `POST /api/stagnant-items/refresh`，并断言 `stagnant_items` 表中记录正确（新增/更新/恢复）。
+  - 边界情况：处理 NULL 时间、部分来源缺失、上游数据延迟以及大数据量分批测试。
